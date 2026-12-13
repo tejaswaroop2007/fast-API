@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users · Admin</title>
+  <link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div>
+        <h1>Users</h1>
+        <p class="subtitle">Log in to see every user and manage your own profile.</p>
+      </div>
+      <div class="header-side">
+        <span id="api-status" class="badge" data-state="pending">Checking API…</span>
+        <div id="session" class="session" hidden>
+          <span id="session-email" class="session-email"></span>
+          <button type="button" id="logout-btn" class="btn small">Log out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p id="flash" class="flash" role="status" hidden></p>
+
+    <!-- Signed out: register or log in. -->
+    <section id="auth-view" class="auth-wrap" hidden>
+      <div class="panel auth-panel">
+        <div class="tabs" role="tablist" aria-label="Account">
+          <button type="button" class="tab is-active" id="tab-login" role="tab"
+                  aria-selected="true" aria-controls="login-form" data-tab="login">Log in</button>
+          <button type="button" class="tab" id="tab-register" role="tab"
+                  aria-selected="false" aria-controls="register-form" data-tab="register">Create account</button>
+        </div>
+
+        <form id="login-form" class="auth-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email"
+                   required placeholder="ada@example.com">
+            <p class="hint" id="login-email-hint" hidden>Enter a valid email address.</p>
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password"
+                   autocomplete="current-password" required>
+            <p class="hint" id="login-password-hint" hidden>Enter your password.</p>
+          </div>
+          <button type="submit" id="login-btn" class="btn primary">Log in</button>
+          <p id="login-message" class="message" role="status"></p>
+        </form>
+
+        <form id="register-form" class="auth-form" novalidate hidden>
+          <div class="field">
+            <label for="register-name">Name</label>
+            <input id="register-name" name="name" type="text" maxlength="100"
+                   autocomplete="name" required placeholder="Ada Lovelace">
+            <p class="hint" id="register-name-hint" hidden>Enter a name.</p>
+          </div>
+          <div class="field">
+            <label for="register-email">Email</label>
+            <input id="register-email" name="email" type="email" autocomplete="email"
+                   required placeholder="ada@example.com">
+            <p class="hint" id="register-email-hint" hidden>Enter a valid email address.</p>
+          </div>
+          <div class="field">
+            <label for="register-password">Password</label>
+            <input id="register-password" name="password" type="password"
+                   autocomplete="new-password" required minlength="8" maxlength="72">
+            <p class="field-note">Use 8 to 72 characters.</p>
+            <p class="hint" id="register-password-hint" hidden>Use 8 to 72 characters.</p>
+          </div>
+          <button type="submit" id="register-btn" class="btn primary">Create account</button>
+          <p id="register-message" class="message" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Signed in: own profile and the user list. -->
+    <section id="app-view" class="layout" hidden>
+      <div class="panel">
+        <h2>My profile</h2>
+        <form id="profile-form" novalidate>
+          <div class="field">
+            <label for="profile-name">Name</label>
+            <input id="profile-name" name="name" type="text" maxlength="100"
+                   autocomplete="name" required>
+            <p class="hint" id="profile-name-hint" hidden>Enter a name.</p>
+          </div>
+          <div class="field">
+            <label for="profile-email">Email</label>
+            <input id="profile-email" name="email" type="email" autocomplete="email" required>
+            <p class="hint" id="profile-email-hint" hidden>Enter a valid email address.</p>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="profile-save" class="btn primary">Save changes</button>
+          </div>
+          <p id="profile-message" class="message" role="status"></p>
+        </form>
+
+        <div class="danger-zone">
+          <h3>Delete account</h3>
+          <p class="muted">This removes your account for good. You cannot undo it.</p>
+          <button type="button" id="delete-account" class="btn danger">Delete my account</button>
+          <p id="delete-message" class="message" role="status"></p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="list-header">
+          <h2>All users</h2>
+          <button type="button" id="refresh-btn" class="btn">Refresh</button>
+        </div>
+        <p id="list-message" class="message" role="status"></p>
+        <div id="list-empty" class="empty" hidden>No users yet.</div>
+        <div class="table-wrap">
+          <table id="users-table" hidden>
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Updated</th>
+              </tr>
+            </thead>
+            <tbody id="users-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js?v=3"></script>
+</body>
+</html>
