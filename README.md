@@ -167,6 +167,22 @@ A good password clears the count.
 The count is kept in the memory of the process. A restart clears it, and each
 worker process keeps its own count.
 
+## Security
+
+- Passwords are stored only as a bcrypt hash. The API never sends back a
+  password, a hash or the full token.
+- Passwords can be at most 72 bytes, the limit of bcrypt. Longer input gets
+  422, so bcrypt never cuts a password without telling you.
+- A name must hold at least one character that is not a space.
+- Login takes the same time for a known and an unknown email, so the time does
+  not show which emails exist.
+- A token names its user in the `sub` claim. It can change or delete only that
+  user. Any other target gets 403. A token of a deleted user gets 401.
+- The database keeps `email` unique and case-insensitive, so `Ada@example.com`
+  and `ada@example.com` are one account. A second request with the same email
+  gets 409.
+- The signing key has no default. See [Set the signing key](#set-the-signing-key).
+
 ## Notes before deploy
 
 - Any logged-in user can read the whole user list.
