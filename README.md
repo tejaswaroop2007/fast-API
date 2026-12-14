@@ -1,0 +1,153 @@
+# Users API
+
+A small HTTP service that stores users, with password login and JWT tokens.
+It has a FastAPI backend, a SQLite database and a plain HTML frontend.
+
+The architecture and the design choices are in [PLAN.md](PLAN.md).
+The frontend has its own notes in [frontend/README.md](frontend/README.md).
+
+## What it does
+
+- Register and log in with an email and password.
+- List all users and read one user.
+- Change and delete your own account. The API refuses changes to other users.
+- Tokens last 60 minutes.
+
+## Requirements
+
+- Python 3.10 or newer
+- Git
+
+## Install
+
+Run these commands in the repository root.
+
+```bash
+# 1. Create a virtual environment.
+python -m venv .venv
+
+# 2. Install the dependencies. On Windows, use .venv/Scripts/ instead of .venv/bin/.
+.venv/bin/python -m pip install -r requirements.txt -r requirements-dev.txt
+```
+
+`requirements.txt` holds the runtime packages: FastAPI, Uvicorn,
+`email-validator`, `bcrypt` and `PyJWT`.
+`requirements-dev.txt` holds the test packages: `pytest` and `httpx`.
+
+## Set the signing key
+
+The API signs tokens with the key in the `JWT_SECRET` environment variable.
+There is no default key. The API stops at startup if the key is missing or
+shorter than 32 characters.
+
+```bash
+# Git Bash, macOS, Linux
+export JWT_SECRET="a-long-random-value-of-32-chars-or-more"
+```
+
+```powershell
+# PowerShell, this terminal only
+$env:JWT_SECRET = "a-long-random-value-of-32-chars-or-more"
+```
+
+Make a key with:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Keep the key out of Git. Do not put it in a file that is tracked.
+
+## Run the backend
+
+```bash
+# Windows
+.venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# macOS, Linux
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+- API: <http://127.0.0.1:8000>
+- Interactive docs: <http://127.0.0.1:8000/docs>
+- Health check: <http://127.0.0.1:8000/health>
+
+The database file is `users.db` in the current folder. To use another path, set
+`USERS_DB_PATH`. The app creates the table on startup.
+
+## Run the frontend
+
+Open a second terminal, in the repository root:
+
+```bash
+.venv/Scripts/python -m http.server 3000 --bind 127.0.0.1 --directory frontend
+```
+
+Then open <http://127.0.0.1:3000>.
+
+There is no build step and no dependency. The page calls the API at
+`http://127.0.0.1:8000`, so start the backend first. The badge in the page
+header shows "API online" when the backend answers.
+
+## Endpoints
+
+| Method | Path | Auth | Result |
+| --- | --- | --- | --- |
+| GET | `/health` | open | `{"status": "ok"}` |
+| POST | `/auth/register` | open | 201 plus the new user |
+| POST | `/auth/login` | open | 200 plus an access token, or 401 |
+| POST | `/users` | token | 201 plus the new user |
+| GET | `/users` | open | 200 plus a list |
+| GET | `/users/{id}` | open | 200 plus one user, or 404 |
+| PATCH | `/users/{id}` | token, own user | 200, 403 if not the owner, or 404 |
+| DELETE | `/users/{id}` | token, own user | 204, 403 if not the owner, or 404 |
+
+Send the token as `Authorization: Bearer <token>`.
+
+Try it with `curl`:
+
+```bash
+curl -s http://127.0.0.1:8000/health
+
+curl -s -X POST http://127.0.0.1:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ada@example.com","name":"Ada","password":"correct horse 1"}'
+
+curl -s -X POST http://127.0.0.1:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ada@example.com","password":"correct horse 1"}'
+```
+
+## Run the tests
+
+```bash
+.venv/Scripts/python -m pytest -q
+```
+
+On macOS or Linux, use `.venv/bin/python`. The tests use a temporary database,
+so they do not touch `users.db`.
+
+## Project layout
+
+```
+app/
+  main.py        routes and startup
+  schemas.py     input and output models
+  repository.py  SQL only
+  db.py          connection, schema, dependency
+  security.py    password hash, token, owner check
+frontend/
+  index.html     the page
+  app.js         API calls and views
+  styles.css     layout and colours
+tests/
+  test_api.py    the test suite
+```
+
+## Notes before deploy
+
+- `POST /auth/login` has no rate limit.
+- `GET /users` and `GET /users/{id}` need no token.
+- The CORS rule allows any `localhost` or `127.0.0.1` origin. Change it before
+  you host the page on a real address.
+- Put the API behind HTTPS. A token travels in clear text over plain HTTP.
