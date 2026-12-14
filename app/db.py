@@ -26,13 +26,20 @@ def connect() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    with connect() as conn:
+    path = db_path()
+    if path.parent and not path.parent.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+    conn = connect()
+    try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
         # Old database files have no password_hash column; add it in place.
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
         if "password_hash" not in columns:
             conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def get_conn():

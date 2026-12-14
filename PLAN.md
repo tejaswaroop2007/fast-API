@@ -55,8 +55,8 @@ Table `users`:
 | POST | `/auth/register` | open | 201 plus the new user |
 | POST | `/auth/login` | open | 200 plus an access token, or 401 |
 | POST | `/users` | token | 201 plus the new user |
-| GET | `/users` | open | 200 plus a list |
-| GET | `/users/{id}` | open | 200 plus one user, or 404 |
+| GET | `/users` | token | 200 plus a list |
+| GET | `/users/{id}` | token | 200 plus one user, or 404 |
 | PATCH | `/users/{id}` | token, owner only | 200 plus the changed user, 403 if not the owner, `404` |
 | DELETE | `/users/{id}` | token, owner only | 204, 403 if not the owner, or 404 |
 
@@ -81,9 +81,15 @@ Table `users`:
 - The signing key comes from the `JWT_SECRET` env var. There is no default: the
   app refuses to start when it is missing or shorter than 32 characters. Set a
   long random value before you start the app.
-- Reads (`GET /users`, `GET /users/{id}`) stay open on purpose.
+- Reads (`GET /users`, `GET /users/{id}`) also need a token, because the list
+  holds private data (emails).
 - A token can change or delete only the user named in its `sub` claim. Any other
   target gets 403.
+- `POST /auth/login` answers in the same time for a known and an unknown
+  email, so the time does not show which emails exist.
+- Passwords can be at most 72 bytes, the limit of bcrypt. Longer input gets
+  422, so bcrypt never cuts a password in secret.
+- Names must hold at least one character that is not a space.
 - Email uniqueness is enforced by the database, so two requests cannot create
   the same email.
 - Old database files get the `password_hash` column added on startup. Users
@@ -94,5 +100,4 @@ Table `users`:
 1. Add an admin role if some users must change other users.
 2. Add token refresh and logout (revocation) if needed.
 3. Add pagination to `GET /users` when the table grows.
-4. Require a token for `GET /users` and `GET /users/{id}`.
-5. Add rate limiting to `POST /auth/login`.
+4. Add rate limiting to `POST /auth/login`.

@@ -145,9 +145,11 @@ function tokenUserId(value) {
   }
   try {
     const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
-    const payload = JSON.parse(atob(base64));
+    // atob needs the padding that a JWT drops.
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded));
     const id = Number(payload.sub);
-    return Number.isInteger(id) ? id : null;
+    return Number.isInteger(id) && id > 0 ? id : null;
   } catch {
     return null;
   }

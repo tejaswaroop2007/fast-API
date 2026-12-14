@@ -71,6 +71,19 @@ def test_register_empty_name(client):
     assert register(client, name="").status_code == 422
 
 
+def test_register_blank_name(client):
+    assert register(client, name="   ").status_code == 422
+
+
+def test_register_password_over_72_bytes(client):
+    # 40 characters that need 2 bytes each are 80 bytes for bcrypt.
+    assert register(client, password="\u00e9" * 40).status_code == 422
+
+
+def test_register_password_of_72_bytes(client):
+    assert register(client, password="a" * 72).status_code == 201
+
+
 def test_login_returns_token(client):
     register(client)
     response = login(client)
@@ -93,11 +106,17 @@ def test_login_unknown_email(client):
     assert login(client, email="ghost@example.com").status_code == 401
 
 
-def test_list_and_get_are_open(client):
+def test_reads_need_token(client):
     register(client)
-    assert client.get("/users").status_code == 200
-    assert client.get("/users/1").status_code == 200
-    assert client.get("/users/99").status_code == 404
+    assert client.get("/users").status_code == 401
+    assert client.get("/users/1").status_code == 401
+    assert client.get("/users/99").status_code == 401
+
+
+def test_list_and_get_with_token(client, auth):
+    assert client.get("/users", headers=auth).json()[0]["email"] == "ada@example.com"
+    assert client.get("/users/1", headers=auth).status_code == 200
+    assert client.get("/users/99", headers=auth).status_code == 404
 
 
 def test_create_user_needs_token(client):
@@ -126,7 +145,7 @@ def test_patch_needs_token(client, auth):
 
 
 def test_patch_changes_only_sent_fields(client, auth):
-    created = client.get("/users/1").json()
+    created = client.get("/users/1", headers=auth).json()
     response = client.patch(f"/users/{created['id']}", json={"name": "Ada L"}, headers=auth)
     body = response.json()
     assert body["email"] == created["email"]
@@ -134,7 +153,7 @@ def test_patch_changes_only_sent_fields(client, auth):
 
 
 def test_patch_empty_body_keeps_user(client, auth):
-    created = client.get("/users/1").json()
+    created = client.get("/users/1", headers=auth).json()
     response = client.patch(f"/users/{created['id']}", json={}, headers=auth)
     assert response.status_code == 200
     assert response.json()["name"] == created["name"]
@@ -150,7 +169,7 @@ def test_patch_other_user_forbidden(client, auth):
     other = register(client, email="b@example.com", name="B").json()
     response = client.patch(f"/users/{other['id']}", json={"name": "Hacked"}, headers=auth)
     assert response.status_code == 403
-    assert client.get(f"/users/{other['id']}").json()["name"] == "B"
+    assert client.get(f"/users/{other['id']}", headers=auth).json()["name"] == "B"
 
 
 def test_patch_unknown_user_forbidden(client, auth):
@@ -159,19 +178,20 @@ def test_patch_unknown_user_forbidden(client, auth):
 
 def test_delete_needs_token(client, auth):
     assert client.delete("/users/1").status_code == 401
-    assert client.get("/users/1").status_code == 200
+    assert client.get("/users/1", headers=auth).status_code == 200
 
 
 def test_delete_own_user(client, auth):
     assert client.delete("/users/1", headers=auth).status_code == 204
-    assert client.get("/users/1").status_code == 404
+    # The token of a deleted user is no good any more.
     assert client.delete("/users/1", headers=auth).status_code == 401
+    assert login(client).status_code == 401
 
 
 def test_delete_other_user_forbidden(client, auth):
     other = client.post("/users", json=NEW_USER, headers=auth).json()
     assert client.delete(f"/users/{other['id']}", headers=auth).status_code == 403
-    assert client.get(f"/users/{other['id']}").status_code == 200
+    assert client.get(f"/users/{other['id']}", headers=auth).status_code == 200
 
 
 def test_expired_token_is_rejected(client, auth):

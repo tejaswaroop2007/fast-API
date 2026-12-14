@@ -9,7 +9,8 @@ The frontend has its own notes in [frontend/README.md](frontend/README.md).
 ## What it does
 
 - Register and log in with an email and password.
-- List all users and read one user.
+- List all users and read one user. These reads need a token too, because the
+  list holds private data.
 - Change and delete your own account. The API refuses changes to other users.
 - Tokens last 60 minutes.
 
@@ -97,8 +98,8 @@ header shows "API online" when the backend answers.
 | POST | `/auth/register` | open | 201 plus the new user |
 | POST | `/auth/login` | open | 200 plus an access token, or 401 |
 | POST | `/users` | token | 201 plus the new user |
-| GET | `/users` | open | 200 plus a list |
-| GET | `/users/{id}` | open | 200 plus one user, or 404 |
+| GET | `/users` | token | 200 plus a list |
+| GET | `/users/{id}` | token | 200 plus one user, or 404 |
 | PATCH | `/users/{id}` | token, own user | 200, 403 if not the owner, or 404 |
 | DELETE | `/users/{id}` | token, own user | 204, 403 if not the owner, or 404 |
 
@@ -113,9 +114,13 @@ curl -s -X POST http://127.0.0.1:8000/auth/register \
   -H "Content-Type: application/json" \
   -d '{"email":"ada@example.com","name":"Ada","password":"correct horse 1"}'
 
-curl -s -X POST http://127.0.0.1:8000/auth/login \
+# Save the token from the login answer.
+TOKEN=$(curl -s -X POST http://127.0.0.1:8000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"ada@example.com","password":"correct horse 1"}'
+  -d '{"email":"ada@example.com","password":"correct horse 1"}' \
+  | python -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/users
 ```
 
 ## Run the tests
@@ -147,7 +152,7 @@ tests/
 ## Notes before deploy
 
 - `POST /auth/login` has no rate limit.
-- `GET /users` and `GET /users/{id}` need no token.
+- Any logged-in user can read the whole user list.
 - The CORS rule allows any `localhost` or `127.0.0.1` origin. Change it before
   you host the page on a real address.
 - Put the API behind HTTPS. A token travels in clear text over plain HTTP.

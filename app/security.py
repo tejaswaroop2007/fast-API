@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -14,6 +15,10 @@ EXPIRES_MINUTES = 60
 MIN_SECRET_LENGTH = 32
 
 bearer = HTTPBearer(auto_error=False)
+
+# A real hash of a throwaway value. Login checks it when the email is unknown,
+# so the answer time is the same for a known and an unknown email.
+_DUMMY_HASH = bcrypt.hashpw(b"dummy password value", bcrypt.gensalt()).decode()
 
 
 def secret() -> str:
@@ -40,6 +45,7 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, password_hash: str | None) -> bool:
     if not password_hash:
+        bcrypt.checkpw(_prepare(password), _DUMMY_HASH.encode())
         return False
     try:
         return bcrypt.checkpw(_prepare(password), password_hash.encode())
@@ -72,7 +78,7 @@ def require_owner(user_id: int, current_user: dict) -> None:
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-    conn=Depends(get_conn),
+    conn: sqlite3.Connection = Depends(get_conn),
 ):
     if credentials is None:
         raise unauthorized("missing token")

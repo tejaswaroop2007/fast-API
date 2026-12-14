@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Users · Admin</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <header class="site-header">
@@ -40,13 +40,13 @@
           <div class="field">
             <label for="login-email">Email</label>
             <input id="login-email" name="email" type="email" autocomplete="email"
-                   required placeholder="ada@example.com">
+                   required placeholder="ada@example.com" aria-describedby="login-email-hint">
             <p class="hint" id="login-email-hint" hidden>Enter a valid email address.</p>
           </div>
           <div class="field">
             <label for="login-password">Password</label>
             <input id="login-password" name="password" type="password"
-                   autocomplete="current-password" required>
+                   autocomplete="current-password" required aria-describedby="login-password-hint">
             <p class="hint" id="login-password-hint" hidden>Enter your password.</p>
           </div>
           <button type="submit" id="login-btn" class="btn primary">Log in</button>
@@ -57,20 +57,22 @@
           <div class="field">
             <label for="register-name">Name</label>
             <input id="register-name" name="name" type="text" maxlength="100"
-                   autocomplete="name" required placeholder="Ada Lovelace">
+                   autocomplete="name" required placeholder="Ada Lovelace"
+                   aria-describedby="register-name-hint">
             <p class="hint" id="register-name-hint" hidden>Enter a name.</p>
           </div>
           <div class="field">
             <label for="register-email">Email</label>
             <input id="register-email" name="email" type="email" autocomplete="email"
-                   required placeholder="ada@example.com">
+                   required placeholder="ada@example.com" aria-describedby="register-email-hint">
             <p class="hint" id="register-email-hint" hidden>Enter a valid email address.</p>
           </div>
           <div class="field">
             <label for="register-password">Password</label>
             <input id="register-password" name="password" type="password"
-                   autocomplete="new-password" required minlength="8" maxlength="72">
-            <p class="field-note">Use 8 to 72 characters.</p>
+                   autocomplete="new-password" required minlength="8" maxlength="72"
+                   aria-describedby="register-password-hint register-password-note">
+            <p class="field-note" id="register-password-note">Use 8 to 72 characters.</p>
             <p class="hint" id="register-password-hint" hidden>Use 8 to 72 characters.</p>
           </div>
           <button type="submit" id="register-btn" class="btn primary">Create account</button>
@@ -87,12 +89,13 @@
           <div class="field">
             <label for="profile-name">Name</label>
             <input id="profile-name" name="name" type="text" maxlength="100"
-                   autocomplete="name" required>
+                   autocomplete="name" required aria-describedby="profile-name-hint">
             <p class="hint" id="profile-name-hint" hidden>Enter a name.</p>
           </div>
           <div class="field">
             <label for="profile-email">Email</label>
-            <input id="profile-email" name="email" type="email" autocomplete="email" required>
+            <input id="profile-email" name="email" type="email" autocomplete="email" required
+                   aria-describedby="profile-email-hint">
             <p class="hint" id="profile-email-hint" hidden>Enter a valid email address.</p>
           </div>
           <div class="form-actions">
@@ -133,6 +136,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

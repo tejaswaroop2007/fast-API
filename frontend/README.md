@@ -37,7 +37,7 @@ The API address is `http://127.0.0.1:8000`.
 | --- | --- |
 | Create account | `POST /auth/register`, then `POST /auth/login` |
 | Log in | `POST /auth/login` |
-| See every user | `GET /users` |
+| See every user | `GET /users` with the token |
 | Change own name or email | `PATCH /users/{id}` with the token |
 | Delete own account | `DELETE /users/{id}` with the token |
 | Check the backend | `GET /health` (the badge in the header) |
@@ -46,13 +46,15 @@ The API address is `http://127.0.0.1:8000`.
   logged in. "Log out" removes it.
 - The page reads the user id from the token payload (`sub`) and then calls
   `GET /users/{id}` for the profile.
+- The backend answers 401 for `GET /users` and `GET /users/{id}` without a
+  token, because emails are private.
 - A 401 answer ends the session and shows the log-in form.
 - The backend sends the reasons for a duplicate email (409) and bad input (422).
   The page shows them as they are.
 
 ## Browser cache
 
-`index.html` loads `styles.css?v=3` and `app.js?v=3`. The number makes the
+`index.html` loads `styles.css?v=4` and `app.js?v=4`. The number makes the
 browser fetch the new files after an edit. Raise the number in both links when
 you change the CSS or the script, then reload the page.
 

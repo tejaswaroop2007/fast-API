@@ -38,22 +38,28 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/auth/register", response_model=User, status_code=status.HTTP_201_CREATED)
-def register(payload: UserCreate, conn: sqlite3.Connection = Depends(get_conn)):
+def _create_user(conn: sqlite3.Connection, payload: UserCreate) -> dict:
     try:
         return repository.create_user(
             conn, payload.email, payload.name, security.hash_password(payload.password)
         )
     except sqlite3.IntegrityError:
-        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN)
+        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN) from None
+
+
+@app.post("/auth/register", response_model=User, status_code=status.HTTP_201_CREATED)
+def register(payload: UserCreate, conn: sqlite3.Connection = Depends(get_conn)):
+    return _create_user(conn, payload)
 
 
 @app.post("/auth/login", response_model=Token)
 def login(payload: LoginRequest, conn: sqlite3.Connection = Depends(get_conn)):
     credentials = repository.get_credentials(conn, payload.email)
-    if credentials is None or not security.verify_password(
-        payload.password, credentials["password_hash"]
-    ):
+    password_hash = credentials["password_hash"] if credentials else None
+    # Check a hash even when the email is unknown (see security.verify_password),
+    # so the answer time does not show which emails exist.
+    password_ok = security.verify_password(payload.password, password_hash)
+    if credentials is None or not password_ok:
         raise security.unauthorized(BAD_CREDENTIALS)
     return {
         "access_token": security.create_access_token(credentials["id"]),
@@ -68,20 +74,24 @@ def create_user(
     conn: sqlite3.Connection = Depends(get_conn),
     current_user: dict = Depends(security.get_current_user),
 ):
-    try:
-        return repository.create_user(
-            conn, payload.email, payload.name, security.hash_password(payload.password)
-        )
-    except sqlite3.IntegrityError:
-        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN)
+    return _create_user(conn, payload)
 
 
-@app.get("/users", response_model=list[User])
+# The user list holds private data (emails), so reads need a token too.
+@app.get(
+    "/users",
+    response_model=list[User],
+    dependencies=[Depends(security.get_current_user)],
+)
 def list_users(conn: sqlite3.Connection = Depends(get_conn)):
     return repository.list_users(conn)
 
 
-@app.get("/users/{user_id}", response_model=User)
+@app.get(
+    "/users/{user_id}",
+    response_model=User,
+    dependencies=[Depends(security.get_current_user)],
+)
 def get_user(user_id: int, conn: sqlite3.Connection = Depends(get_conn)):
     user = repository.get_user(conn, user_id)
     if user is None:
