@@ -19,6 +19,13 @@ The frontend has its own notes in [frontend/README.md](frontend/README.md).
 - Python 3.10 or newer
 - Git
 
+## Get the code
+
+```bash
+git clone https://github.com/tejaswaroop2007/fast-API.git
+cd fast-API
+```
+
 ## Install
 
 Run these commands in the repository root.
