@@ -96,7 +96,7 @@ header shows "API online" when the backend answers.
 | --- | --- | --- | --- |
 | GET | `/health` | open | `{"status": "ok"}` |
 | POST | `/auth/register` | open | 201 plus the new user |
-| POST | `/auth/login` | open | 200 plus an access token, or 401 |
+| POST | `/auth/login` | open | 200 plus an access token, 401, or 429 after many failures |
 | POST | `/users` | token | 201 plus the new user |
 | GET | `/users` | token | 200 plus a list |
 | GET | `/users/{id}` | token | 200 plus one user, or 404 |
@@ -141,6 +141,7 @@ app/
   repository.py  SQL only
   db.py          connection, schema, dependency
   security.py    password hash, token, owner check
+  rate_limit.py  count of failed logins
 frontend/
   index.html     the page
   app.js         API calls and views
@@ -149,9 +150,18 @@ tests/
   test_api.py    the test suite
 ```
 
+## Login limit
+
+A wrong password is counted for one client address and one email.
+After 5 wrong passwords in 5 minutes, that pair gets no answer but 429 for
+15 minutes. The answer has a `Retry-After` header with the seconds to wait.
+A good password clears the count.
+
+The count is kept in the memory of the process. A restart clears it, and each
+worker process keeps its own count.
+
 ## Notes before deploy
 
-- `POST /auth/login` has no rate limit.
 - Any logged-in user can read the whole user list.
 - The CORS rule allows any `localhost` or `127.0.0.1` origin. Change it before
   you host the page on a real address.

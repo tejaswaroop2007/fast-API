@@ -87,6 +87,10 @@ Table `users`:
   target gets 403.
 - `POST /auth/login` answers in the same time for a known and an unknown
   email, so the time does not show which emails exist.
+- `POST /auth/login` counts wrong passwords for one client address and one
+  email (`app/rate_limit.py`). After 5 failures in 5 minutes the pair is
+  blocked for 15 minutes and gets 429 with `Retry-After`. A good password
+  clears the count. The count lives in process memory.
 - Passwords can be at most 72 bytes, the limit of bcrypt. Longer input gets
   422, so bcrypt never cuts a password in secret.
 - Names must hold at least one character that is not a space.
@@ -100,4 +104,4 @@ Table `users`:
 1. Add an admin role if some users must change other users.
 2. Add token refresh and logout (revocation) if needed.
 3. Add pagination to `GET /users` when the table grows.
-4. Add rate limiting to `POST /auth/login`.
+4. Move the login limit to a shared store if the API runs more than one worker.

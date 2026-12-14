@@ -1,16 +1,17 @@
 import sqlite3
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import repository, security
+from . import rate_limit, repository, security
 from .db import get_conn, init_db
 from .schemas import LoginRequest, Token, User, UserCreate, UserUpdate
 
 EMAIL_TAKEN = "email already exists"
 NOT_FOUND = "user not found"
 BAD_CREDENTIALS = "invalid email or password"
+TOO_MANY_FAILURES = "too many failed logins, try again later"
 
 
 @asynccontextmanager
@@ -53,14 +54,30 @@ def register(payload: UserCreate, conn: sqlite3.Connection = Depends(get_conn)):
 
 
 @app.post("/auth/login", response_model=Token)
-def login(payload: LoginRequest, conn: sqlite3.Connection = Depends(get_conn)):
+def login(
+    payload: LoginRequest,
+    request: Request,
+    conn: sqlite3.Connection = Depends(get_conn),
+):
+    key = rate_limit.key_for(
+        request.client.host if request.client else None, payload.email
+    )
+    wait = rate_limit.limiter.retry_after(key)
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            TOO_MANY_FAILURES,
+            headers={"Retry-After": str(wait)},
+        )
     credentials = repository.get_credentials(conn, payload.email)
     password_hash = credentials["password_hash"] if credentials else None
     # Check a hash even when the email is unknown (see security.verify_password),
     # so the answer time does not show which emails exist.
     password_ok = security.verify_password(payload.password, password_hash)
     if credentials is None or not password_ok:
+        rate_limit.limiter.register_failure(key)
         raise security.unauthorized(BAD_CREDENTIALS)
+    rate_limit.limiter.reset(key)
     return {
         "access_token": security.create_access_token(credentials["id"]),
         "token_type": "bearer",

@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app import rate_limit
 from app.main import app
 from app.security import create_access_token
 
@@ -12,6 +13,8 @@ NEW_USER = {"email": "b@example.com", "name": "B", "password": PASSWORD}
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("USERS_DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("JWT_SECRET", "test-secret-test-secret-test-secret")
+    # The limit keeps its counts in memory, so clear them for each test.
+    rate_limit.limiter.reset_all()
     with TestClient(app) as test_client:
         yield test_client
 
@@ -104,6 +107,42 @@ def test_login_wrong_password(client):
 
 def test_login_unknown_email(client):
     assert login(client, email="ghost@example.com").status_code == 401
+
+
+def test_login_blocks_after_many_failures(client):
+    register(client)
+    for _ in range(rate_limit.MAX_FAILURES):
+        assert login(client, password="wrong password").status_code == 401
+    blocked = login(client)
+    assert blocked.status_code == 429
+    assert blocked.json() == {"detail": "too many failed logins, try again later"}
+    assert int(blocked.headers["retry-after"]) > 0
+    # The right password does not help while the block lasts.
+    assert login(client).status_code == 429
+
+
+def test_login_success_clears_failures(client):
+    register(client)
+    for _ in range(rate_limit.MAX_FAILURES - 1):
+        assert login(client, password="wrong password").status_code == 401
+    assert login(client).status_code == 200
+    for _ in range(rate_limit.MAX_FAILURES - 1):
+        assert login(client, password="wrong password").status_code == 401
+    assert login(client).status_code == 200
+
+
+def test_limiter_block_ends_after_the_wait():
+    now = [1000.0]
+    limiter = rate_limit.LoginLimiter(clock=lambda: now[0])
+    key = "1.2.3.4|ada@example.com"
+    for _ in range(rate_limit.MAX_FAILURES):
+        assert limiter.retry_after(key) == 0
+        limiter.register_failure(key)
+    assert limiter.retry_after(key) == rate_limit.BLOCK_SECONDS
+    now[0] += rate_limit.BLOCK_SECONDS - 1
+    assert limiter.retry_after(key) > 0
+    now[0] += 1
+    assert limiter.retry_after(key) == 0
 
 
 def test_reads_need_token(client):
